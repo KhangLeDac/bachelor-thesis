@@ -1070,3 +1070,114 @@ gives low, the other high reset (the sign of $b_1$ is free by the mirror symmetr
     reservoir?
 \end{itemize}
 \end{sloppypar}
+
+\subsection*{26.11 \quad RQ2 phase B: reset with input memory (plan and implementation)}
+\phantomsection
+\label{sec:rq2-phaseB-plan}
+\begin{sloppypar}
+Plan: \texttt{rq2/PHASE\_B.md}, overview \texttt{rq2/PLAN.md} \S\,2--3 (commits \texttt{34e81a5}, \texttt{dc1fa41});
+implementation: commit \texttt{b7b82e7}.
+
+\textbf{Re-structuring of RQ2:}
+\begin{itemize}
+    \item old phase B (``from functions to a behaviour'') $\to$ now the analysis part of phase A (best shapes,
+    rule from the Legendre grid, \hyperref[sec:rq2-optimal-shapes]{entry above})
+    \item new phase B: reset with input memory, $p_t = f(u_t, u_{t-1}, \ldots, u_{t-d})$; question: does the reset
+    gain from depending on \emph{past} inputs too, compared with the memoryless $f(u_t)$ of phase A?
+\end{itemize}
+
+\textbf{Function space} (Legendre product basis):
+\begin{equation*}
+    \phi_{\mathbf n}(u_t, \ldots, u_{t-d}) = \prod_{k=0}^{d} e_{n_k}(u_{t-k}), \qquad
+    \langle \phi_{\mathbf n} \phi_{\mathbf m} \rangle = \delta_{\mathbf n \mathbf m}, \qquad
+    p_t = p^*_S + a\, g = p^*_S + \sum_{\mathbf n \neq 0} b_{\mathbf n}\, \phi_{\mathbf n}
+\end{equation*}
+\begin{itemize}
+    \item orthonormal for i.i.d.\ $u_t \sim \mathcal U(-1, 1)$ $\to$ same basis as the IPC targets
+    \item same notation as phase A ($a$, $c_{\mathbf n}$, $b_{\mathbf n} = a\, c_{\mathbf n}$,
+    $\norm{b} = \abs{a} = \operatorname{std}(p_t)$); $\mathbf n \neq 0$ $\to$ $\langle p_t \rangle = p^*_S$
+    \item phase A = subspace $n_1 = \ldots = n_d = 0$ (every phase-A shape is a phase-B shape)
+    \item scope: degree $\le 2$, delay $d \le 1$; first search space
+    $\{e_1(u_t), e_2(u_t), e_1(u_{t-1}), e_2(u_{t-1})\}$ (cross term $e_1(u_t)\, e_1(u_{t-1})$ not included)
+\end{itemize}
+
+\textbf{Decisions} (user):
+\begin{itemize}
+    \item baseline shape $\Delta u$: $g = (e_1(u_t) - e_1(u_{t-1}))/\sqrt{2}$, signed change (rising input $\to$
+    strong reset), analogue of \emph{linear}
+    \item compared alongside: $\abs{\Delta u}$, $g = (\abs{\Delta u} - \tfrac23)/\sqrt{2/9}$ (exact mean $2/3$,
+    variance $2/9$), analogue of \emph{magnitude}
+    \item the baseline shape may be switched if $\abs{\Delta u}$ shows a clear trend; the reference stays the
+    constant $p^*_S$ (paired, as in phase A $\to$ phase-A results stay comparable without re-running)
+    \item comparison at the full range frac $= \pm 1$, $\operatorname{std}(p_t)$ reported next to $\Delta C$
+    \item search strategy (grid on planes, response spectrum, optimisation) decided after the baseline run
+\end{itemize}
+
+\textbf{Two observations} (recorded in \texttt{PHASE\_B.md}):
+\begin{enumerate}
+    \item $\abs{\Delta u}$ has 72\,\% of its variance in the cross term $-e_1(u_t)\, e_1(u_{t-1})$ and
+    $2 \times 10\,\%$ in $e_2(u_t)$, $e_2(u_{t-1})$ (computed numerically) $\to$ mostly outside the four-mode
+    search space
+    \item range penalty: memory shapes have a larger $\sup \abs{g}$ $\to$ smaller allowed std at frac $= 1$,
+    $a_{\max}(+) = \min\big((1 - p^*)/\max g,\ p^*/(-\min g)\big) = \operatorname{std}(p_t)$:
+\end{enumerate}
+\begin{center}
+\begin{tabular}{llll}
+    \hline
+    $p^*_S$ & linear $e_1(u_t)$ ($\pm 1.73$) & $\Delta u$ ($\pm 2.45$) &
+    $\abs{\Delta u}$, $a > 0$ / $a < 0$ ($g \in [-1.41, 2.83]$) \\
+    \hline
+    0.8 ($S = 10^4$) & 0.115 & 0.082 & 0.071 / 0.141 \\
+    0.7 ($S = 10^5$) & 0.173 & 0.122 & 0.106 / 0.212 \\
+    0.25 ($S = 10^6$) & 0.144 & 0.102 & 0.177 / 0.088 \\
+    \hline
+\end{tabular}
+\end{center}
+\begin{itemize}
+    \item $\abs{\Delta u}$ is asymmetric (the sign of $a$ decides which boundary is hit first)
+    \item phase A: $\Delta C$ grows with $\operatorname{std}(p_t)$ $\to$ std must be reported to separate a
+    smaller range from a worse shape
+\end{itemize}
+
+\textbf{Implementation} (\texttt{qrc/reset.py}, class \texttt{LagReset}):
+\begin{itemize}
+    \item shapes: \texttt{legendre\_lag} (job file \texttt{terms = [[[n\_0, n\_1], c], \ldots]}), \texttt{delta},
+    \texttt{abs\_delta}
+    \item design decision: the response is called with the whole input sequence and builds its own lag matrix
+    $(u_t, u_{t-1}, \ldots, u_{t-d})$, with $u_{-k} := 0$ (only inside the washout) $\to$
+    \texttt{qrc/reservoir.py} unchanged apart from the docstring (\texttt{reset\_sequence} already evaluates $p$ on
+    the whole sequence; memory cost negligible, $\approx 0.8$\,MB for $d = 1$)
+    \item separate \texttt{g\_points} for points in $[-1, 1]^{d+1}$ (used by $a_{\max}$, \texttt{p\_range}, tests,
+    plots)
+    \item normalisation analytic (orthonormal basis, no quadrature); $a_{\max}$ from min/max of $g$ on a grid over
+    the cube (contains the corners and the diagonal)
+    \item \texttt{response\_from\_fraction} dispatches \texttt{Reset} / \texttt{LagReset} by kind, used in
+    \texttt{rq2/scan.py}
+    \item memoryless \texttt{Reset} unchanged $\to$ phase-A numbers reproducible
+    \item tests (\texttt{tests/test\_reset.py}): 83 pass; new: zero mean / unit variance, sequence vs points,
+    boundary at $\pm 1$, \texttt{delta} == Legendre direction, depth-0 term == linear, rejection of invalid
+    input, pickling
+    \item smoke test at $p^* = 0.7$, frac $= 1$: \texttt{delta} $a = 0.1225$, \texttt{abs\_delta} $a = 0.1061$,
+    mean of $p_t$ $0.70$, $p_t \in [0, 1]$
+\end{itemize}
+
+\textbf{Job file} \texttt{rq2/configs/phaseB\_delta.toml}:
+\begin{itemize}
+    \item shapes \texttt{delta}, \texttt{abs\_delta}; $S \in \{10^4, 10^5, 10^6\}$ with the RQ1 optima
+    $(\lambda^*_S, p^*_S) = (1.0, 0.8), (0.8, 0.7), (0.4, 0.25)$
+    \item 10 devices (seeds 0--9), $M = 50000$, $T_\text{wash} = 1000$, delays $(20, 10, 7)$
+    \item frac $\in \{\pm 0.25, \pm 0.5, \pm 0.75, \pm 1\}$ as in \texttt{phaseA\_linquad.toml} $\to$ linear shape
+    directly comparable (same seeds, input seed, $S$, $M$)
+    \item 510 jobs; run planned right after the implementation commit, \textbf{no results yet}
+\end{itemize}
+
+\textbf{Next steps:}
+\begin{itemize}
+    \item run \texttt{phaseB\_delta}, compare $\Delta u$ and $\abs{\Delta u}$ with linear (phase A) at the same frac
+    and with $\operatorname{std}(p_t)$
+    \item then choose the search space: $\theta$ grid on $\mathrm{span}\{e_1(u_t), e_1(u_{t-1})\}$ (contains linear
+    $\theta = 0°$, $\Delta u$ $\theta = -45°$, moving average $\theta = +45°$); possibly add the cross term
+    $e_1(u_t)\, e_1(u_{t-1})$
+    \item open: is delay $\le 1$ enough? comparison at equal std if the conclusion depends on the range penalty
+\end{itemize}
+\end{sloppypar}

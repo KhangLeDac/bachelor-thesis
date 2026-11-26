@@ -105,7 +105,7 @@ Meeting with tobi - discussed the paper, delete unesccessary functionalities fro
     \hyperref[sec:rq2-legendre-plan]{entry of 25.11}
 \end{itemize}
 
-\subsection*{26.11 \quad Claude Code tooling, ideas log, optimal reset shapes of the Legendre grid}
+\subsection*{26.11 \quad Claude Code tooling, ideas log, optimal reset shapes of the Legendre grid; plan and implementation of phase B}
 \begin{sloppypar}
 \begin{itemize}
     \item (25.11, evening) dropped the \texttt{rq1\_}/\texttt{rq2\_} prefixes from script, job file, result and log
@@ -128,5 +128,17 @@ Meeting with tobi - discussed the paper, delete unesccessary functionalities fro
     extremes $\to$ Section~\ref{sec:implementation}, \hyperref[sec:rq2-optimal-shapes]{entry of 26.11}
     \item new plotting options \texttt{rq2/plot\_shapes.py --best / --fixed}, axes of \texttt{rq2/legendre\_map.py}
     now $(b_1, b_2)$ $\to$ Section~\ref{sec:implementation}, \hyperref[sec:rq2-optimal-shapes]{entry of 26.11}
+    \item RQ2 re-structured: old phase B (``from functions to a behaviour'') moved into the analysis part of
+    phase A; new phase B = reset with input memory $p_t = f(u_t, u_{t-1}, \ldots)$, plan in
+    \texttt{rq2/PHASE\_B.md} (commits \texttt{34e81a5}, \texttt{dc1fa41}) $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq2-phaseB-plan]{entry of 26.11}
+    \item phase-B function space (Legendre product basis), baseline shape $\Delta u$ with $\abs{\Delta u}$ alongside,
+    range penalty of memory shapes $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq2-phaseB-plan]{entry of 26.11}
+    \item implemented \texttt{LagReset} in \texttt{qrc/reset.py} (\texttt{legendre\_lag}, \texttt{delta},
+    \texttt{abs\_delta}), \texttt{response\_from\_fraction} in \texttt{rq2/scan.py}, tests (commit \texttt{b7b82e7})
+    $\to$ Section~\ref{sec:implementation}, \hyperref[sec:rq2-phaseB-plan]{entry of 26.11}
+    \item job file \texttt{rq2/configs/phaseB\_delta.toml} (510 jobs), run not yet evaluated $\to$
+    Section~\ref{sec:implementation}, \hyperref[sec:rq2-phaseB-plan]{entry of 26.11}
 \end{itemize}
 \end{sloppypar}
