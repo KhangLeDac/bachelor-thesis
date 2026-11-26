@@ -7,7 +7,8 @@ populations pop_t = diag(sigma_t) determine
 With S shots per step the estimated features have noise covariance Sigma(t) / S.
 
 The reset strength is either a constant p or input dependent, p_t = f(u_t) (RQ2): ``p`` may be a
-vectorised function of the input array, see ``reset_sequence`` and ``qrc.reset``. The reset of step t
+vectorised function of the input array (also with input memory, f(u_t, u_t-1, ...): the function
+builds the lags itself), see ``reset_sequence`` and ``qrc.reset``. The reset of step t
 uses p_t, after the features of step t have been read, so it first acts on the features of step t + 1.
 """
 

@@ -1,8 +1,9 @@
-"""RQ2 phase A: fixed input-dependent reset p_t = f(u_t) around the RQ1 optimum.
+"""RQ2 phases A and B: fixed input-dependent reset around the RQ1 optimum.
 
 For every shot number S of the job file the baseline is the RQ1 optimum (lam*_S, p*_S). The response
-functions are f(u) = p*_S + a g(u) (see qrc/reset.py) with a = frac * a_max, so <p_t> = p*_S and every
-frac in [-1, 1] keeps p_t in [0, 1]. frac = 0 is the constant baseline itself and is always run.
+functions are f = p*_S + a g with <g> = 0, <g^2> = 1 (qrc/reset.py: Reset for p_t = f(u_t) in phase A,
+LagReset for p_t = f(u_t, u_t-1, ...) in phase B) and a = frac * a_max, so <p_t> = p*_S and every frac
+in [-1, 1] keeps p_t in [0, 1]. frac = 0 is the constant baseline itself and is always run.
 
 One job = one (baseline S, shape, frac, device seed): simulate once with lam*_S and f, evaluate the
 capacities at that S, save to its own file
@@ -36,7 +37,7 @@ import numpy as np
 from qrc.ipc import capacities, legendre_targets, summarize
 from qrc.model import Params
 from qrc.reservoir import simulate
-from qrc.reset import Reset
+from qrc.reset import response_from_fraction
 
 HERE = Path(__file__).resolve().parent     # rq2/: configs, results and logs live here
 REQUIRED = ("seeds", "M", "T_wash", "delays", "out", "fracs", "baseline", "shapes")
@@ -64,7 +65,7 @@ def shape_name(shape: dict) -> str:
 
 
 def shape_params(shape: dict) -> dict:
-    """Parameters of the shape (everything except kind and name), passed to Reset."""
+    """Parameters of the shape (everything except kind and name), passed to Reset / LagReset."""
     return {k: v for k, v in shape.items() if k not in ("kind", "name")}
 
 
@@ -102,7 +103,7 @@ def run_job(job):
     """Simulate one (baseline, shape, frac, seed), evaluate at the baseline S, save. Returns (path, seconds)."""
     b, shape, frac, seed, cfg, out, commit = job
     S, lam, p0 = float(b["S"]), float(b["lam"]), float(b["p"])
-    f = Reset.from_fraction(shape["kind"], p0, frac, **shape_params(shape))
+    f = response_from_fraction(shape["kind"], p0, frac, **shape_params(shape))
     t0 = time.time()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -137,7 +138,7 @@ def main():
     for b in cfg["baseline"]:
         for shape in cfg["shapes"]:
             for frac in cfg["fracs"]:
-                Reset.from_fraction(shape["kind"], float(b["p"]), float(frac), **shape_params(shape))
+                response_from_fraction(shape["kind"], float(b["p"]), float(frac), **shape_params(shape))
 
     out = HERE / cfg["out"]
     out.mkdir(parents=True, exist_ok=True)

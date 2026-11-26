@@ -20,6 +20,10 @@ Shapes (raw shape h, centred and normalised numerically to g):
 f must stay in [0, 1] on [-1, 1]. ``a_max`` gives the largest allowed |a| for each sign, and
 ``Reset.from_fraction`` picks a = frac * a_max, so frac in [-1, 1] is always valid.
 ``Reset`` objects are plain Python objects and can be sent to worker processes (unlike lambdas).
+
+Phase B (reset with input memory): ``LagReset`` with shapes legendre_lag (products of e_n of u_t, u_t-1, ...),
+delta (u_t - u_t-1) and abs_delta (|u_t - u_t-1|); it is called with the whole input sequence and builds
+the lags itself, so ``qrc.reservoir`` needs no change. ``response_from_fraction`` picks the class by kind.
 """
 
 import numpy as np
@@ -116,3 +120,151 @@ class Reset:
 
     def __repr__(self) -> str:
         return f"Reset<{self.describe()}>"
+
+
+# ---------------------------------------------------------------------------------------------------------
+# RQ2 phase B: reset with input memory, p_t = f(u_t, u_{t-1}, ..., u_{t-d})
+# ---------------------------------------------------------------------------------------------------------
+
+LAG_SHAPES = ("legendre_lag", "delta", "abs_delta")
+_LAG_KEYS = {"legendre_lag": {"terms"}, "delta": set(), "abs_delta": set()}
+_LAG_GRID_POINTS = 4_000_000          # total grid points on [-1, 1]^(d+1) for min / max of g
+
+
+def _e(n: int, x: np.ndarray) -> np.ndarray:
+    """Normalised Legendre polynomial e_n(x) = sqrt(2n+1) P_n(x), orthonormal for x ~ U(-1, 1)."""
+    if n == 0:
+        return np.ones_like(x)
+    return np.sqrt(2 * n + 1) * legendre.legval(x, np.eye(n + 1)[n])
+
+
+def _parse_terms(terms) -> list[tuple[tuple[int, ...], float]]:
+    """Job-file terms [[[n_0, n_1, ...], c], ...] -> [((n_0, n_1, ...), c), ...], checked."""
+    out, seen = [], set()
+    for term in terms:
+        n, c = term
+        n = tuple(int(k) for k in n)
+        if any(k < 0 for k in n) or not any(n):
+            raise ValueError(f"term {term}: degrees must be >= 0 and not all 0 (constant term not allowed)")
+        if n in seen:
+            raise ValueError(f"term {term}: multi-index {list(n)} appears twice")
+        seen.add(n)
+        out.append((n, float(c)))
+    if not out or len({len(n) for n, _ in out}) != 1:
+        raise ValueError(f"terms {terms}: need at least one term, all multi-indices of the same length")
+    return out
+
+
+class LagReset:
+    """Reset with input memory: p_t = p0 + a g(u_t, u_{t-1}, ..., u_{t-d}), <g> = 0, <g^2> = 1.
+
+    Shapes (normalised analytically for i.i.d. u ~ U(-1, 1)):
+        legendre_lag  g = sum_n c_n prod_k e_{n_k}(u_{t-k}) / |c|      terms = [[[n_0, ..., n_d], c_n], ...]
+                      (n_k = Legendre degree of u_{t-k}; e.g. [[[1, 0], 1], [[0, 1], -1]] is Delta u)
+        delta         g = (u_t - u_{t-1}) / sqrt(2/3)                     signed change (degree 1)
+        abs_delta     g = (|u_t - u_{t-1}| - 2/3) / sqrt(2/9)             size of the change (mostly degree 2)
+
+    Two call modes:
+        f(u)          u = input sequence (T,): builds the lags (u_{-1}, ..., u_{-d} := 0, inside the washout)
+                      and returns p_t (T,). This is what ``qrc.reservoir.reset_sequence`` calls.
+        g_points(U)   U = points (..., d+1) in [-1, 1]^(d+1), columns (u_t, u_{t-1}, ..., u_{t-d}).
+    Same interface as ``Reset`` otherwise (a_max, from_fraction, p_range, describe); picklable.
+    """
+
+    def __init__(self, kind: str, p0: float, a: float = 0.0, **shape):
+        if kind not in _LAG_KEYS:
+            raise ValueError(f"unknown shape {kind!r}; known: {LAG_SHAPES}")
+        if set(shape) != _LAG_KEYS[kind]:
+            raise ValueError(f"shape {kind!r} needs parameters {sorted(_LAG_KEYS[kind])}, got {sorted(shape)}")
+        self.kind, self.p0, self.a, self.shape = kind, float(p0), float(a), dict(shape)
+        if kind == "legendre_lag":
+            self._terms = _parse_terms(shape["terms"])
+            self.depth = len(self._terms[0][0]) - 1
+            self._norm = float(np.sqrt(sum(c * c for _, c in self._terms)))
+            if self._norm < 1e-12:
+                raise ValueError(f"terms {shape['terms']}: all coefficients are 0")
+        else:
+            self.depth = 1
+        self._gmin, self._gmax = self._extremes()
+        lo, hi = self.p_range()
+        if lo < -1e-12 or hi > 1 + 1e-12:
+            raise ValueError(f"{self.describe()} leaves [0, 1]: p in [{lo:.4f}, {hi:.4f}]; "
+                             f"allowed a in [-{self.a_max(-1):.4f}, {self.a_max(+1):.4f}]")
+
+    def g_points(self, U) -> np.ndarray:
+        """Normalised shape at points U (..., d+1) with columns (u_t, u_{t-1}, ..., u_{t-d})."""
+        U = np.asarray(U, dtype=float)
+        if U.shape[-1] != self.depth + 1:
+            raise ValueError(f"points need {self.depth + 1} columns (u_t, ..., u_t-{self.depth}), got {U.shape}")
+        if self.kind == "delta":
+            return (U[..., 0] - U[..., 1]) / np.sqrt(2 / 3)
+        if self.kind == "abs_delta":
+            return (np.abs(U[..., 0] - U[..., 1]) - 2 / 3) / np.sqrt(2 / 9)
+        g = np.zeros(U.shape[:-1])
+        for n, c in self._terms:
+            term = np.full(U.shape[:-1], c)
+            for k, nk in enumerate(n):
+                if nk:
+                    term = term * _e(nk, U[..., k])
+            g = g + term
+        return g / self._norm
+
+    def lags(self, u) -> np.ndarray:
+        """Input sequence (T,) -> lag matrix (T, d+1) with columns u_t, u_{t-1}, ...; u_{-k} := 0."""
+        u = np.asarray(u, dtype=float)
+        if u.ndim != 1:
+            raise ValueError(f"LagReset is called with the input sequence (T,), got shape {u.shape}; "
+                             "use g_points for points in [-1, 1]^(d+1)")
+        L = np.zeros((len(u), self.depth + 1))
+        for k in range(self.depth + 1):
+            L[k:, k] = u[:len(u) - k]
+        return L
+
+    def g(self, u) -> np.ndarray:
+        """Normalised shape along an input sequence u (T,)."""
+        return self.g_points(self.lags(u))
+
+    def __call__(self, u) -> np.ndarray:
+        """p_t = p0 + a g along the input sequence u (T,), clipped against rounding errors only."""
+        return np.clip(self.p0 + self.a * self.g(u), 0.0, 1.0)
+
+    def _extremes(self) -> tuple[float, float]:
+        """min and max of g on a uniform grid over [-1, 1]^(d+1) (contains corners and the diagonal u_t = u_t-1)."""
+        m = int(round(_LAG_GRID_POINTS ** (1 / (self.depth + 1))))
+        m += (m + 1) % 2                                   # odd: grid contains 0
+        x = np.linspace(-1.0, 1.0, m)
+        U = np.stack(np.meshgrid(*([x] * (self.depth + 1)), indexing="ij"), axis=-1)
+        g = self.g_points(U)
+        return float(g.min()), float(g.max())
+
+    def a_max(self, sign: int = +1) -> float:
+        """Largest |a| with the given sign of a such that p0 + a g stays in [0, 1] on [-1, 1]^(d+1)."""
+        up, down = (self._gmax, -self._gmin) if sign > 0 else (-self._gmin, self._gmax)
+        return float(min((1 - self.p0) / up, self.p0 / down))
+
+    @classmethod
+    def from_fraction(cls, kind: str, p0: float, frac: float, **shape) -> "LagReset":
+        """a = frac * a_max(sign of frac), as Reset.from_fraction."""
+        if not -1.0 <= frac <= 1.0:
+            raise ValueError(f"frac must be in [-1, 1], got {frac}")
+        probe = cls(kind, p0, 0.0, **shape)
+        a = frac * probe.a_max(+1 if frac >= 0 else -1)
+        return cls(kind, p0, a * (1 - 1e-9), **shape)            # grid extremes: keep a small margin
+
+    def p_range(self) -> tuple[float, float]:
+        """(min, max) of p0 + a g on [-1, 1]^(d+1) (unclipped)."""
+        lo, hi = sorted((self.p0 + self.a * self._gmin, self.p0 + self.a * self._gmax))
+        return float(lo), float(hi)
+
+    def describe(self) -> str:
+        extra = "".join(f", {k}={v}" for k, v in self.shape.items())
+        return f"{self.kind}(p0={self.p0:g}, a={self.a:.4g}, depth={self.depth}{extra})"
+
+    def __repr__(self) -> str:
+        return f"LagReset<{self.describe()}>"
+
+
+def response_from_fraction(kind: str, p0: float, frac: float, **shape):
+    """Reset (memoryless) or LagReset (with input memory) for a job-file shape, a = frac * a_max."""
+    cls = LagReset if kind in LAG_SHAPES else Reset
+    return cls.from_fraction(kind, p0, frac, **shape)
