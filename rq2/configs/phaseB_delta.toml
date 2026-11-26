@@ -1,0 +1,32 @@
+# RQ2 phase B, step 2: reset with input memory, baseline shape Delta u = u_t - u_t-1 (signed change, degree 1)
+# compared with |Delta u| (size of the change, mostly the cross term -e_1(u_t) e_1(u_t-1)); see rq2/PHASE_B.md.
+# Reference: constant p*_S (frac = 0), paired; same seeds, input seed, S, M, delays and fracs as
+# phaseA_linquad.toml, so the memoryless linear shape there is directly comparable.
+seeds  = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]          # devices (same as RQ1)
+M      = 50000
+T_wash = 1000
+delays = [20, 10, 7]                             # degrees 1..3, as in RQ1
+out    = "results/phaseB_delta"
+fracs  = [-1.0, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1.0]   # a = frac * a_max; frac = 0 (constant p*) always runs
+
+# RQ1 optimum per S (as in phaseA_legendre_grid.toml): S where Delta C of phase A is significant
+[[baseline]]
+S = 1e4
+lam = 1.0
+p = 0.80
+
+[[baseline]]
+S = 1e5
+lam = 0.8
+p = 0.70
+
+[[baseline]]
+S = 1e6
+lam = 0.4
+p = 0.25
+
+[[shapes]]
+kind = "delta"            # p = p* + a (u_t - u_t-1) / sqrt(2/3)
+
+[[shapes]]
+kind = "abs_delta"        # p = p* + a (|u_t - u_t-1| - 2/3) / sqrt(2/9)
