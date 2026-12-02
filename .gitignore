@@ -58,3 +58,6 @@ logs/
 examples/figures/
 rq1/figures/
 rq2/figures/
+
+# graphify knowledge graph (generated)
+graphify-out/
