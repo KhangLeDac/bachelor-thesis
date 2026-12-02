@@ -1,0 +1,48 @@
+# RQ3 comparison 1: input only through the reset (eps = 0) vs the RQ2 setup (eps = 0.1), at the RQ1 optimum
+# Jobs: len(seeds) x len(eps) x len(baseline) x (1 + len(shapes) x len(fracs)) = 10 x 2 x 6 x (1 + 1 x 2) = 360
+# Runtime: ~28 min with 18 workers (estimated: 360 jobs x 85 s / 18; ~85 s per job measured in RQ2)
+# f_p(u) = p*_S + a_max sqrt(3) u at frac = +-1 (full ramp, a_max sqrt(3) = min(p*, 1 - p*)); frac = 0
+# (constant p*_S) always runs: at eps = 0 it carries no input (C ~ 0, check run), at eps = 0.1 it is the
+# RQ2 baseline. The eps = 0.1 jobs must reproduce rq2/results/phaseA_linquad (frac 0, +-1) exactly.
+seeds  = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]          # devices (same as RQ1, RQ2)
+M      = 50000
+T_wash = 1000
+delays = [20, 10, 7]                             # degrees 1..3, as in RQ1, RQ2
+out    = "results/comparison1"
+eps    = [0.0, 0.1]                              # input amplitude in H(u); 0: input only through the reset
+fracs  = [-1.0, 1.0]                             # both signs: exact mirror symmetry at eps = 0 (check)
+
+# RQ1 optimum per S: argmax of the mean total IPC over 10 devices (rq1/results/map), as in phaseA_linquad.
+# S = 1e2 and 1e3 sit at the grid edge (p* = 0.95): the ramp is only p_t in [0.9, 1].
+[[baseline]]
+S = 1e2
+lam = 1.0
+p = 0.95
+
+[[baseline]]
+S = 1e3
+lam = 1.0
+p = 0.95
+
+[[baseline]]
+S = 1e4
+lam = 1.0
+p = 0.80
+
+[[baseline]]
+S = 1e5
+lam = 0.8
+p = 0.70
+
+[[baseline]]
+S = 1e6
+lam = 0.4
+p = 0.25
+
+[[baseline]]
+S = inf
+lam = 0.7
+p = 0.85
+
+[[shapes]]
+kind = "linear"           # p = p* + a sqrt(3) u
