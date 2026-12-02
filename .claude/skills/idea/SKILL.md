@@ -18,7 +18,7 @@ itself is the primary source. Conventions and template: `report/ideas/README.md`
    move outdated parts to *Alternatives considered*). If the new idea replaces an old one, set the old
    status to `superseded-by: <new-slug>` instead of deleting it.
 3. **Write the entry** from the template:
-   - keep equations exact as derived in the discussion; notation as in `README.md` / `rq*/PLAN.md`;
+   - keep equations exact as derived in the discussion; notation as in `README.md` / `rq*/PLAN_RQ*.md`;
    - *Why* and *Alternatives considered* in the user's reasoning, including rejected options and the
      reason — this is the part that is otherwise lost;
    - `code:` only references that exist (check with grep), `diary:` only existing entry dates;

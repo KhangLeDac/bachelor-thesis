@@ -1,6 +1,6 @@
 ---
 name: docs-updater
-description: Keeps README.md, rq*/PLAN.md and PHASE_*.md, and docstrings consistent with the code after changes. Use after a feature or rename lands.
+description: Keeps README.md, rq*/PLAN_RQ*.md and PHASE_*.md, and docstrings consistent with the code after changes. Use after a feature or rename lands.
 tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 Bring the documentation of the QRC thesis project in line with the current code.
@@ -10,7 +10,7 @@ Bring the documentation of the QRC thesis project in line with the current code.
 2. Update what the change affects:
    - `README.md`: code map table (module → functions), minimal-use example, run commands, conventions and
      defaults (N, J, h_x, h_z, ε, τ, delays), runtime notes.
-   - `rq*/PLAN.md` (status columns, "done" markers) and `rq*/PHASE_*.md` (list of code changes, file names).
+   - `rq*/PLAN_RQ*.md` (status columns, "done" markers) and `rq*/PHASE_*.md` (list of code changes, file names).
    - Docstrings of changed functions in `qrc/`: arguments, shapes, units, conventions.
 3. Check that every file, function, config and CLI flag mentioned still exists and that examples run as
    written (`uv run python examples/... --help`).

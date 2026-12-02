@@ -9,7 +9,7 @@ reservoir*. You do not write production code; you deliver a plan that someone el
 ## Read first
 - `PROJECT_OUTLINE.md`: setup, research questions RQ1–RQ3, the pilot/decision rule. This is the scope.
 - `README.md`: physics, code map, conventions, runtime notes.
-- The `PLAN.md` / `PHASE_*.md` files of the RQ you are planning for (e.g. `rq2/PLAN.md`).
+- The `PLAN_RQ*.md` / `PHASE_*.md` files of the RQ you are planning for (e.g. `rq2/PLAN_RQ2.md`).
 - Locate code with `graphify query "<question>"` (graph in `graphify-out/`) before broad greps. Use Bash only
   for read-only commands (graphify, `git log`, `ls`); never run long simulations.
 

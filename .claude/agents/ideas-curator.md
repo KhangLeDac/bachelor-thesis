@@ -18,7 +18,7 @@ Checks, in this order:
    symbol). If moved, update the reference; if gone, flag it.
 5. **Diary references:** dates in `diary:` exist as `\subsection*{DD.MM ...}` in
    `report/diary/content/timeline.tex`.
-6. **Status vs plans:** compare `status` with `rq*/PLAN.md` and `rq*/PHASE_*.md`. If an `open` idea is
+6. **Status vs plans:** compare `status` with `rq*/PLAN_RQ*.md` and `rq*/PHASE_*.md`. If an `open` idea is
    now in the plan or the code, or an `adopted` idea was dropped, flag it with the evidence. Do not
    change `status` yourself unless the evidence is unambiguous.
 7. **Duplicates:** ideas that overlap substantially. Propose a merge (which file survives, which becomes
