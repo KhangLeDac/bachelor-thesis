@@ -102,7 +102,7 @@ The outline control "p driven by an independent random sequence" is **not** plan
 | 1 |  `rq3/scan.py` | optional job-file key `eps` (default 0.1) → `replace(Params(), seed=seed, eps=eps)`; save `eps` in the npz. `Params.eps` already exists, $\varepsilon = 0$ is safe (no division, input still drawn from the input seed) | comparison 1 |
 | 1 | `rq1/map.py` | optional keys `eps` (default 0.1), `shape`, `frac` (default constant) so the map can scan $(\lambda, p)$ with $f_p$; existing `map.toml` must still load | comparison 2 |
 | 2 | scan script (no change in `qrc/ipc.py`) | save the per-target capacities $C$ (`ipc()` / `capacities()` already return them, `summarize` only collapses them) and the target table as `table_deg` (L,) and `table_delays` (L, 3, padded with −1); keep the `summarize` keys. Degree-2 diagonal / cross, delay-0 sum and capacity at the largest delay per degree are sums over $C$ in the analysis | metrics 4, points 2 and 5 |
-| — | `rq2/compare.py` | group by `eps`; $I$ per device | metrics 3 |
+| — | `rq3/analyze.py` (new) | group by `eps`; paired $\Delta C$, $I$ per device, degree split, $m_d$, degree-2 diagonal / cross, delay-0 sum, regression vs `phaseA_linquad` | metrics 3, 4 |
 
 New script vs extending `rq2/scan.py`: a new `rq3/scan.py` avoids touching the saved-config check of the
 existing RQ2 results.
