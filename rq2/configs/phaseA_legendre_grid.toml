@@ -2,6 +2,9 @@
 # Written by rq2/legendre_grid.py (theta step 15 deg). f(u) = p* + frac a_max(theta) g_theta(u),
 # g_theta = cos(theta) e_1 + sin(theta) e_2; theta in [0, 180) with frac in [-1, 1] covers the whole valid region
 # (frac < 0 = direction theta + 180 deg). theta = 0: linear, theta = 90: quadratic.
+# Jobs: len(seeds) x len(baseline) x (1 + len(shapes) x len(fracs)) = 10 x 3 x (1 + 12 x 12) = 4350
+# Runtime: 5.7 h with 18 workers (measured: 342.5 min, ~85 s per job)
+# frac = 0 is not in fracs: the constant p* runs once per (device, S) and is the paired reference.
 seeds  = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 M      = 50000
 T_wash = 1000

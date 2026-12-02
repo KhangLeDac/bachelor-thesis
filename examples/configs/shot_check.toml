@@ -5,6 +5,7 @@
 # Every [[points]] entry is one job (one simulation, run in its own process).
 # Results are saved as examples/figures/<file name>.png and .npz, here examples/figures/shot_check.png.
 # Command-line options override the values in this file.
+# Jobs: len(points) = 4 (all shots and reps are evaluated inside each job).
 
 # shot numbers S evaluated for every point (sampling cost hardly depends on S)
 shots = [10, 1e2, 1e3, 1e4, 1e5, 1e6]

@@ -12,7 +12,7 @@ whole valid region once: a negative frac is the direction theta + 180 deg, frac 
     uv run python rq2/legendre_grid.py --step 30 --S 1e5     # coarser test grid
     uv run python rq2/scan.py --config rq2/configs/phaseA_legendre_grid.toml --dry-run
 
-Prints the number of jobs and a runtime estimate (seconds per job measured on phaseA_linquad with 18 workers).
+Prints the number of jobs and a runtime estimate (seconds per job measured on phaseA_legendre_grid with 18 workers).
 """
 
 import argparse
@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--T-wash", type=int, default=1000)
     ap.add_argument("--delays", type=int, nargs="+", default=[20, 10, 7], help="degrees 1..3, as in RQ1")
     ap.add_argument("--name", default="phaseA_legendre_grid", help="job file rq2/configs/<name>.toml, out results/<name>")
-    ap.add_argument("--sec-per-job", type=float, default=98.0, help="for the runtime estimate")
+    ap.add_argument("--sec-per-job", type=float, default=85.0, help="for the runtime estimate (measured on phaseA_legendre_grid)")
     ap.add_argument("--workers", type=int, default=18, help="for the runtime estimate")
     args = ap.parse_args()
 
@@ -69,11 +69,17 @@ def main():
                 Reset.from_fraction("legendre", BASELINES[S][1], fr, coefs=coefs)
         shapes.append((th, coefs))
 
+    n_jobs = args.seeds * len(args.S) * (1 + len(thetas) * len(fracs))
     lines = [
         "# RQ2 phase A: polar grid of Legendre responses in the (e_1, e_2) plane around the RQ1 optimum.",
         f"# Written by rq2/legendre_grid.py (theta step {args.step:g} deg). f(u) = p* + frac a_max(theta) g_theta(u),",
         "# g_theta = cos(theta) e_1 + sin(theta) e_2; theta in [0, 180) with frac in [-1, 1] covers the whole valid region",
         "# (frac < 0 = direction theta + 180 deg). theta = 0: linear, theta = 90: quadratic.",
+        f"# Jobs: len(seeds) x len(baseline) x (1 + len(shapes) x len(fracs)) = {args.seeds} x {len(args.S)} x "
+        f"(1 + {len(thetas)} x {len(fracs)}) = {n_jobs}",
+        f"# Runtime: ~{n_jobs * args.sec_per_job / args.workers / 3600:.1f} h with {args.workers} workers "
+        f"(estimated: {n_jobs} jobs x {args.sec_per_job:g} s / {args.workers})",
+        "# frac = 0 is not in fracs: the constant p* runs once per (device, S) and is the paired reference.",
         f"seeds  = {list(range(args.seeds))}",
         f"M      = {args.M}",
         f"T_wash = {args.T_wash}",
