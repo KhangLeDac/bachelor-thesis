@@ -15,13 +15,17 @@ Only devices for which the constant run and the run of f both exist are used.
 
     uv run python rq2/compare.py --config rq2/configs/phaseA_linquad.toml
 
-Prints a table and saves three figures to rq2/figures/<job file name>/:
-    ipc_vs_S.png       IPC vs S: constant p*_S and the best frac of every shape (error bars: sem over devices)
-    gain_vs_frac_<shape>.png   Delta C vs frac, one file per shape; colour = S, same y-range for all shapes
-    degree_split.png   degree split (1, 2, 3) of the constant (plain) and of every shape at its best frac
-                       (one hatch per shape)
-    gain_vs_S_frac<frac>.png   Delta C vs S at a fixed frac (--frac, default 1; e.g. gain_vs_S_frac+1.00.png),
-                       one line per shape; S = inf cannot be placed on the log axis, its value is given in the legend
+Prints a table and saves the figures to rq2/figures/<job file name>/:
+    ipc_vs_S.png              IPC vs S: constant p*_S and the best frac of every shape (error bars: sem over devices)
+    degree_split.png          degree split (1, 2, 3) of the constant (plain) and of every shape at its best frac
+                              (one hatch per shape)
+    gain_vs_frac/<shape>.png  Delta C vs frac, one file per shape; colour = S, same y-range for all shapes
+    gain_vs_S/frac<frac>.png  Delta C vs S at a fixed frac (--frac, default: every frac in the results;
+                              e.g. gain_vs_S/frac+1.00.png), one line per shape; S = inf cannot be placed on the
+                              log axis, its value is given in the legend
+    memory/S<S>.png           linear memory function m_d (degree-1 capacity per delay d) of p*_S and of every shape
+                              at its best frac (top), and the paired difference m_d[f] - m_d[p*_S] (bottom);
+                              one file per S (e.g. memory/S1e+04.png, memory/Sinf.png)
 Note: the "best frac" is picked on the same data it is reported on, which favours it slightly; the
 Delta C vs frac curve shows whether the gain is systematic or a single lucky point.
 """
@@ -42,13 +46,13 @@ HERE = Path(__file__).resolve().parent
 
 
 def load(out: Path) -> dict:
-    """{(S, name, frac): {seed: (total, degree array)}} from all result files in ``out``."""
+    """{(S, name, frac): {seed: (total, degree array, memory function)}} from all result files in ``out``."""
     res = defaultdict(dict)
     for f in sorted(out.glob("*.npz")):
         if f.name.endswith(".tmp.npz"):
             continue
         d = np.load(f)
-        res[(float(d["S"]), str(d["name"]), float(d["frac"]))][int(d["seed"])] = (float(d["total"]), d["degree"])
+        res[(float(d["S"]), str(d["name"]), float(d["frac"]))][int(d["seed"])] = (float(d["total"]), d["degree"], d["memory"])
     return res
 
 
@@ -101,11 +105,37 @@ def paired(res: dict, S: float, name: str, frac: float):
                 deg=np.mean([run[s][1] for s in seeds], axis=0), deg0=np.mean([base[s][1] for s in seeds], axis=0))
 
 
+def label_S(S: float) -> str:
+    return "S = inf" if np.isinf(S) else f"S = {S:.0e}"
+
+
+def memory_function(res: dict, S: float, name: str, frac: float):
+    """
+    Linear memory function m_d (degree-1 capacity per delay d = 0, 1, ..., K-1) of f and of the constant p*_S,
+    paired over the devices that have both runs.
+
+    Returns
+    -------
+    dict or None
+        m, m_sem: mean and sem over devices of m_d[f]; m0, m0_sem: the same for p*_S;
+        dm, dm_sem: paired difference m_d[f] - m_d[p*_S]; n: number of devices. None if no device has both runs.
+    """
+    base, run = res.get((S, "constant", 0.0), {}), res.get((S, name, frac), {})
+    seeds = sorted(set(base) & set(run))
+    if not seeds:
+        return None
+    m_f = np.array([run[s][2] for s in seeds])         # (devices, K)
+    m_0 = np.array([base[s][2] for s in seeds])
+    sem = lambda x: x.std(axis=0, ddof=1) / np.sqrt(len(x)) if len(x) > 1 else np.full(x.shape[1], np.nan)
+    return dict(n=len(seeds), m=m_f.mean(0), m_sem=sem(m_f), m0=m_0.mean(0), m0_sem=sem(m_0),
+                dm=(m_f - m_0).mean(0), dm_sem=sem(m_f - m_0))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", type=Path, required=True, help="the job file used for rq2/scan.py")
-    ap.add_argument("--frac", type=float, default=1.0,
-                    help="response strength a / a_max for gain_vs_S_frac<frac>.png (default 1: full allowed range)")
+    ap.add_argument("--frac", type=float, nargs="+", default=None,
+                    help="response strength(s) a / a_max for gain_vs_S/frac<frac>.png (default: every frac in the results)")
     args = ap.parse_args()
     with open(args.config, "rb") as f:
         cfg = tomllib.load(f)
@@ -144,11 +174,14 @@ def main():
     hatches = ["//", "..", "xx", "\\\\", "oo"]          # one hatch per shape (degree split)
 
     def save(fig, filename):
+        """Save to figdir / filename; a filename with a folder (e.g. "memory/S1e+04.png") creates that folder."""
+        path = figdir / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
         fig.suptitle(title, fontsize=9)
         fig.tight_layout()
-        fig.savefig(figdir / filename, dpi=130)
+        fig.savefig(path, dpi=130)
         plt.close(fig)
-        print(f"saved {figdir / filename}")
+        print(f"saved {path}")
 
 
 
@@ -156,7 +189,7 @@ def main():
 
     fig, ax = plt.subplots(figsize=(5.5, 4.2))
     # i) collect constant runs
-    const = [(S, np.array([c for c, _ in res[S, "constant", 0.0].values()])) for S in shots
+    const = [(S, np.array([c for c, *_ in res[S, "constant", 0.0].values()])) for S in shots
              if res.get((S, "constant", 0.0))]
     
     ax.errorbar([S for S, _ in const], [c.mean() for _, c in const],
@@ -204,7 +237,7 @@ def main():
         ax.set(xlabel="frac = a / a_max", ylabel="Delta C = C[f] - C[p*_S]", ylim=(lo - pad, hi + pad),
                title=f"gain vs response strength: {name}")
         ax.legend(fontsize=8)
-        save(fig, f"gain_vs_frac_{name}.png")
+        save(fig, f"gain_vs_frac/{name}.png")
 
 
 
@@ -247,28 +280,54 @@ def main():
 
     """ 4. Delta C vs S at a fixed frac (no selection of the best frac -> no selection bias) """
 
-    # i) choose the frac to plot
-    if args.frac not in fracs:
-        print(f"--frac {args.frac} not in the results (available: {fracs}); gain_vs_S not saved")
-        return
-    fig, ax = plt.subplots(figsize=(5.5, 4.2))
-    for name in names:
-    # ii) get the Delta C vs S curve at the chosen frac from paired()
-        rows = [(S, paired(res, S, name, args.frac)) for S in shots]
-        rows = [(S, r) for S, r in rows if r is not None]
-        fin = [(S, r) for S, r in rows if np.isfinite(S)]
-        inf = [r for S, r in rows if not np.isfinite(S)]
-        label = name + (f"  (S = inf: {inf[0]['dC']:+.2f} +- {inf[0]['dC_sem']:.2f})" if inf else "")
-        ax.errorbar([S for S, _ in fin], [r["dC"] for _, r in fin], yerr=[r["dC_sem"] for _, r in fin],
-                    fmt="o-", capsize=3, label=label)
-    ax.axhline(0, color="gray", lw=0.8)
-    ax.set(xscale="log", xlabel="shots per step S", ylabel="Delta C = C[f] - C[p*_S]",
-           title=f"gain vs S at frac = {args.frac:+g}")
-    ax.legend(fontsize=8)
-    save(fig, f"gain_vs_S_frac{args.frac:+.2f}.png")
+    # i) choose the fracs to plot (default: all)
+    for frac in (fracs if args.frac is None else args.frac):
+        if frac not in fracs:
+            print(f"--frac {frac} not in the results (available: {fracs}); gain_vs_S not saved")
+            continue
+        fig, ax = plt.subplots(figsize=(5.5, 4.2))
+        for name in names:
+            # ii) get the Delta C vs S curve at the chosen frac from paired()
+            rows = [(S, paired(res, S, name, frac)) for S in shots]
+            rows = [(S, r) for S, r in rows if r is not None]
+            fin = [(S, r) for S, r in rows if np.isfinite(S)]
+            inf = [r for S, r in rows if not np.isfinite(S)]
+            label = name + (f"  (S = inf: {inf[0]['dC']:+.2f} +- {inf[0]['dC_sem']:.2f})" if inf else "")
+            ax.errorbar([S for S, _ in fin], [r["dC"] for _, r in fin], yerr=[r["dC_sem"] for _, r in fin],
+                        fmt="o-", capsize=3, label=label)
+        ax.axhline(0, color="gray", lw=0.8)
+        ax.set(xscale="log", xlabel="shots per step S", ylabel="Delta C = C[f] - C[p*_S]",
+               title=f"gain vs S at frac = {frac:+g}")
+        ax.legend(fontsize=8)
+        save(fig, f"gain_vs_S/frac{frac:+.2f}.png")
 
 
-    """ 5. Linear Memory function for the best frac of every shape """
+    """ 5. Linear memory function m_d at the best frac of every shape, one figure per S """
+
+    # top: m_d of p*_S and of every shape; bottom: paired difference m_d[f] - m_d[p*_S]
+    for S in shots:
+        rows = {name: memory_function(res, S, name, best[S, name][0]) for name in names if (S, name) in best}
+        rows = {k: r for k, r in rows.items() if r is not None}
+        if not rows:
+            continue
+        fig, (ax, bx) = plt.subplots(2, 1, figsize=(6, 6), sharex=True, gridspec_kw=dict(height_ratios=(3, 2)))
+        r0 = next(iter(rows.values()))
+        dl = np.arange(len(r0["m0"]))
+        ax.errorbar(dl, r0["m0"], yerr=r0["m0_sem"], fmt="o-", color="k", capsize=2, ms=3, label="constant p*_S")
+        # default cycle has 10 colours; more shapes (e.g. the Legendre grid) -> tab20
+        colors = [plt.cm.tab20(j % 20) if len(rows) > 10 else f"C{j}" for j in range(len(rows))]
+        for j, (name, r) in enumerate(rows.items()):
+            lab = f"{name}, frac = {best[S, name][0]:+g}"
+            ax.errorbar(dl, r["m"], yerr=r["m_sem"], fmt="s-", color=colors[j], capsize=2, ms=3, label=lab)
+            bx.errorbar(dl, r["dm"], yerr=r["dm_sem"], fmt="s-", color=colors[j], capsize=2, ms=3)
+        # crop the delay axis to the last delay where some curve still exceeds 0.01 (plus 2 delays of tail)
+        alive = [d for d in dl if max(r0["m0"][d], *(r["m"][d] for r in rows.values())) > 0.01]
+        bx.set_xlim(-0.5, min(dl[-1], (alive[-1] if alive else dl[-1]) + 2) + 0.5)
+        bx.axhline(0, color="gray", lw=0.8)
+        ax.set(ylabel="m_d (degree-1 capacity)", title=f"linear memory function at the best frac, {label_S(S)}")
+        bx.set(xlabel="delay d", ylabel="m_d[f] - m_d[p*_S]")
+        ax.legend(fontsize=8)
+        save(fig, f"memory/S{'inf' if np.isinf(S) else f'{S:.0e}'}.png")
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ Plan in three phases:
 | `qrc/reset.py` | `Reset`: $f(u) = p_0 + a\,g(u)$ with $\langle g\rangle = 0$, $\langle g^2\rangle = 1$, so $a$ = std of $p_t$ (the TOML cannot hold Python code, and lambdas cannot be sent to worker processes). Shapes `constant`, `linear`, `magnitude`, `quadratic`, `sigmoid` ($k$, $u_0$), `legendre` (`coefs` = direction $c_1, c_2, \ldots$ in the basis $e_n = \sqrt{2n+1}\,P_n$, any scale). `Reset.from_fraction`: $a = \text{frac}\cdot a_{\max}$, $\text{frac} \in [-1, 1]$ | done |
 | `rq2/scan.py` | job system as in `rq1/map.py`: one job = one (baseline $S$, shape, frac, device), saved to its own `.npz` (total IPC, degree split, memory function, mean and std of $p_t$, washout distance); frac $= 0$ (constant $p^*_S$) always runs | done |
 | `rq2/configs/` | job files `phaseA.toml`, `phaseA_linquad.toml`, `phaseA_legendre.toml`, `phaseA_legendre_grid.toml` (see §2) | done |
-| `rq2/compare.py` | paired $\Delta C$ per $S$, shape and frac (sem over devices, devices with $\Delta C > 0$, worst/best device, sign test); figures IPC vs $S$, $\Delta C$ vs frac, $\Delta C$ vs $S$, degree split at the best frac | done |
+| `rq2/compare.py` | paired $\Delta C$ per $S$, shape and frac (sem over devices, devices with $\Delta C > 0$, worst/best device, sign test); figures IPC vs $S$, $\Delta C$ vs frac, $\Delta C$ vs $S$, degree split and linear memory function $m_d$ at the best frac (`gain_vs_frac/`, `gain_vs_S/`, `memory/` subfolders) | done |
 | `rq2/legendre_grid.py` | writes `phaseA_legendre_grid.toml` (polar grid in the $(e_1, e_2)$ plane) | done |
 | `rq2/legendre_map.py` | heat maps of $\Delta C$ over the $(e_1, e_2)$ plane, one per $S$ | done |
 | `rq2/plot_shapes.py` | plots of all shapes $g(u)$ and $f(u)$ | done |
@@ -110,8 +110,8 @@ $S \le 10^3$ sit at the grid edge ($p^*_S = 0.95$): only weak responses fit belo
   $b = 0$ and $\Delta C(b_1, b_2)$), before optimising shapes
   (`rq2/legendre_map.py` on `phaseA_legendre_grid`; evaluated 26.11, see the analysis below).
 - Degree split and memory function of the best $f$: does the gain come from more memory (degree 1 at
-  larger delays) or more nonlinearity (degrees ≥ 2)? Degree split in `rq2/compare.py`; memory function
-  saved but not yet plotted.
+  larger delays) or more nonlinearity (degrees ≥ 2)? Degree split and memory function (`memory/S<S>.png`) in
+  `rq2/compare.py`.
 - Regret between devices: is the best $a$ the same for every device? (`rq2/compare.py` gives the
   per-device spread of $\Delta C$ and the sign test, not yet the best $a$ per device.)
 

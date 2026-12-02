@@ -179,7 +179,9 @@ compares every $(S, \text{shape}, \text{frac})$ with the constant run (frac $= 0
 $\Delta C$ = mean over devices of $C[f] - C[p^*_S]$, error = std / $\sqrt{n}$. Per row also the number
 of devices with $\Delta C > 0$, the worst and best device, and the two-sided sign test (10/10 → 0.002).
 Only devices with both runs are used. Figures in `rq2/figures/<job file name>/`: `ipc_vs_S.png`,
-`gain_vs_frac_<shape>.png`, `degree_split.png`, `gain_vs_S_frac<frac>.png` (`--frac`, default 1). The
+`degree_split.png`, and one folder each for `gain_vs_frac/<shape>.png`, `gain_vs_S/frac<frac>.png`
+(`--frac`, default: every frac in the results) and `memory/S<S>.png` (linear memory function $m_d$ of
+$p^*_S$ and of every shape at its best frac, plus the paired difference). The
 best frac is picked on the same data it is reported on.
 
 **`rq2/legendre_grid.py`:** writes `rq2/configs/phaseA_legendre_grid.toml` (`--step` in degrees,
