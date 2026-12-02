@@ -109,7 +109,7 @@ def plot_points(points: list[dict], title: str, path: Path) -> None:
 
 
 def _load(config: Path) -> tuple[dict, dict]:
-    from compare import load                      # rq2/ is on sys.path when this script is run
+    from rq2.analyze import load                      # rq2/ is on sys.path when this script is run
 
     with open(config, "rb") as fh:
         cfg = tomllib.load(fh)
@@ -129,7 +129,7 @@ def plot_best(config: Path) -> None:
 
 def plot_fixed(config: Path, name: str, frac: float) -> None:
     """For every S of a job file: the shape ``name`` at a fixed frac, with its paired Delta C."""
-    from compare import paired
+    from rq2.analyze import paired
 
     cfg, res = _load(config)
     shapes = {sh.get("name", sh["kind"]): sh for sh in cfg["shapes"]}
