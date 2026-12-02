@@ -1,7 +1,7 @@
 """Heat maps of Delta C over the (e_1, e_2) plane for a Legendre grid (job file from rq2/legendre_grid.py).
 
 For every S one figure with two panels, both showing Delta C = mean over devices of C[f] - C[p*_S]
-(paired, as in rq2/compare.py) at every grid point, interpolated between the points:
+(paired, as in rq2/analyze.py) at every grid point, interpolated between the points:
 
     left   absolute coefficients (b_1, b_2) = a (c_1, c_2) = a (cos theta, sin theta), a = frac * a_max(theta, sign):
            the real response p = p* + b_1 e_1 + b_2 e_2; the outer points are the boundary of the valid region
@@ -28,7 +28,7 @@ import numpy as np
 from matplotlib.colors import CenteredNorm
 
 from qrc.reset import Reset
-from compare import load, paired
+from rq2.analyze import load, paired
 
 HERE = Path(__file__).resolve().parent
 

@@ -89,7 +89,7 @@ from its smaller range.
 1. Implementation (§4) with tests. **Done.**
 2. Run `rq2/configs/phaseB_delta.toml`: $S = 10^4, 10^5, 10^6$ **done** (510 jobs); $S = \infty$ added
    afterwards (170 jobs), **running**.
-3. Analysis with `rq2/compare.py --config rq2/configs/phaseB_delta.toml`; compare $\Delta C$ and
+3. Analysis with `rq2/analyze.py --config rq2/configs/phaseB_delta.toml`; compare $\Delta C$ and
    $\operatorname{std}(p_t)$ of $\Delta u$ and $\lvert\Delta u\rvert$ with linear from `phaseA_linquad`.
    Figures in `rq2/figures/phaseB_delta/`: `ipc_vs_S.png`, `degree_split.png`, `gain_vs_frac/<shape>.png`,
    `gain_vs_S/frac<frac>.png` (default: every frac in the results), `memory/S<S>.png` ($m_d$ of $p^*_S$

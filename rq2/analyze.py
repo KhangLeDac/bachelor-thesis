@@ -13,7 +13,7 @@ distribution of Delta C.
 
 Only devices for which the constant run and the run of f both exist are used.
 
-    uv run python rq2/compare.py --config rq2/configs/phaseA_linquad.toml
+    uv run python rq2/analyze.py --config rq2/configs/phaseA_linquad.toml
 
 Prints a table and saves the figures to rq2/figures/<job file name>/:
     ipc_vs_S.png              IPC vs S: constant p*_S and the best frac of every shape (error bars: sem over devices)

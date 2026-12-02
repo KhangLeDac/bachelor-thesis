@@ -12,7 +12,7 @@ Summary:
 | `qrc/reset.py` (new) | class `Reset`: response functions $f(u) = p_0 + a\,g(u)$ | the families of phase A, centred and normalised |
 | `rq2/scan.py` (new) | job system for phase A | scan shapes and strengths around the RQ1 optimum |
 | `rq2/configs/` (new) | four job files for phase A | linear, magnitude, quadratic, $P_3$ and Legendre responses around the RQ1 optimum, 10 devices |
-| `rq2/compare.py` (new) | paired $\Delta C$ table and figures | gain over the constant $p^*_S$ per $S$, shape and frac |
+| `rq2/analyze.py` (new) | paired $\Delta C$ table and figures | gain over the constant $p^*_S$ per $S$, shape and frac |
 | `rq2/legendre_grid.py` (new) | writes `phaseA_legendre_grid.toml` | polar grid of Legendre responses in the $(e_1, e_2)$ plane |
 | `rq2/legendre_map.py` (new) | heat maps of $\Delta C$ | gain over the $(e_1, e_2)$ plane |
 | `rq2/plot_shapes.py` (new) | plots of $g(u)$ and $f(u)$ | check the shapes by eye |
@@ -174,7 +174,7 @@ weak responses at small $S$.
 
 ## 6. Analysis scripts (new)
 
-**`rq2/compare.py --config <job file>`:** reads the results of a job file (also partial ones) and
+**`rq2/analyze.py --config <job file>`:** reads the results of a job file (also partial ones) and
 compares every $(S, \text{shape}, \text{frac})$ with the constant run (frac $= 0$) on the same device:
 $\Delta C$ = mean over devices of $C[f] - C[p^*_S]$, error = std / $\sqrt{n}$. Per row also the number
 of devices with $\Delta C > 0$, the worst and best device, and the two-sided sign test (10/10 → 0.002).
@@ -190,7 +190,7 @@ the direction $\theta + 180°$, so $\theta \in [0°, 180°)$ with frac $\in [-1,
 region once.
 
 **`rq2/legendre_map.py --config rq2/configs/phaseA_legendre_grid.toml`:** for every $S$ one figure
-`heatmap_S<S>.png` with $\Delta C$ (paired, as in `compare.py`) interpolated between the grid points;
+`heatmap_S<S>.png` with $\Delta C$ (paired, as in `analyze.py`) interpolated between the grid points;
 left in absolute coefficients $(b_1, b_2) = a\,(c_1, c_2) = a(\cos\theta, \sin\theta)$, right on the normalised disk
 $(\text{frac}\cos\theta, \text{frac}\sin\theta)$. `--shared`: same colour scale for every $S$.
 
