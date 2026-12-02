@@ -1,7 +1,7 @@
 # RQ2: code changes for input-dependent reset
 
 This file lists every code change made for RQ2 (input-dependent reset $p_t = f(u_t)$), why it was
-needed, and where it enters the computation. The research plan is in [PLAN.md](PLAN.md).
+needed, and where it enters the computation. The research plan is in [PLAN_RQ2.md](PLAN_RQ2.md).
 
 Summary:
 
@@ -152,7 +152,7 @@ Same job system as `rq1/map.py` (TOML job file, one file per job, restartable, p
   File name: `S1e+04_magnitude_frac+0.50_seed3.npz`.
 
 **Job files** (all: 10 devices, $M = 50000$, $T_{wash} = 1000$, delays $(20, 10, 7)$ (degrees 1–3, as
-in RQ1), the RQ1 optima as baseline; baselines and status in [PLAN.md](PLAN.md) §2):
+in RQ1), the RQ1 optima as baseline; baselines and status in [PLAN_RQ2.md](PLAN_RQ2.md) §2):
 
 | job file | shapes | $S$ | frac | jobs |
 |---|---|---|---|---|

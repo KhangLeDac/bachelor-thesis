@@ -31,4 +31,4 @@ $f$ must map $[-1,1]\to[0,1]$; parameters outside the range are excluded, not cl
 
 ## Open questions / next steps
 - Is $\langle p\rangle = p^*_S$ the right fairness condition, or should the mean also be free
-  (still compared against $p^*_S$)? Open question for Tobi (`rq2/PLAN.md` §6).
+  (still compared against $p^*_S$)? Open question for Tobi (`rq2/PLAN_RQ2.md` §6).

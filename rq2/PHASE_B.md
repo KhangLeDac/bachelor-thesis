@@ -5,7 +5,7 @@ $p_t = f(u_t, u_{t-1}, \dots, u_{t-d})$, compared with the memoryless responses 
 phase A? Which combination of current and past inputs is best, and does a rule follow from it?
 
 Plan: implementation → test the baseline shape with the current metrics → general formalism (Legendre
-product basis) → derive a rule. Phase A: [PHASE_A.md](PHASE_A.md), overview: [PLAN.md](PLAN.md).
+product basis) → derive a rule. Phase A: [PHASE_A.md](PHASE_A.md), overview: [PLAN_RQ2.md](PLAN_RQ2.md).
 
 ---
 
