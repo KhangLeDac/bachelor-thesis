@@ -155,3 +155,21 @@ Meeting with tobi - discussed the paper, delete unesccessary functionalities fro
         ($\varepsilon = 0$, the input enters only through $p_t$)
     \end{itemize}
 \end{itemize}
+
+\subsection*{02.12 \quad RQ3: input only through the reset ($\varepsilon = 0$), comparison 1}
+\begin{sloppypar}
+\begin{itemize}
+    \item RQ3 idea and plan \texttt{rq3/PLAN\_RQ3.md}: is the RQ2 gain better-matched forgetting or the reset as an
+    additional input channel? Main test at $\varepsilon = 0$ $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq3-comparison1]{entry of 02.12}
+    \item new files \texttt{rq3/scan.py} ($\varepsilon$ as job axis), \texttt{rq3/configs/comparison1.toml},
+    \texttt{rq3/analyze.py}, documented in \texttt{rq3/COMPARISON\_1.md} $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq3-comparison1]{entry of 02.12}
+    \item side changes: \texttt{rq2/PLAN.md} $\to$ \texttt{rq2/PLAN\_RQ2.md}, \texttt{rq2/compare.py} $\to$
+    \texttt{rq2/analyze.py}, new branch \texttt{rq3-dissipative-encoding} $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq3-comparison1]{entry of 02.12}
+    \item comparison 1 (360 jobs): $C(0, f)$ grows with $S$ like the $\varepsilon = 0.1$ setups, interaction
+    $I < 0$ at every $S$, delay-0 capacity $\approx 0$ at $\varepsilon = 0$ $\to$ Section~\ref{sec:implementation},
+    \hyperref[sec:rq3-comparison1]{entry of 02.12}
+\end{itemize}
+\end{sloppypar}
