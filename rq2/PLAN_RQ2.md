@@ -10,7 +10,7 @@ Plan in three phases:
 | phase | question | output |
 |---|---|---|
 | A | which memoryless functions $f(u_t)$ beat the constant $p^*_S$, and what behaviour do they share? | $\Delta C$ per function family, $S$, device; a qualitative rule ("reset more when …") |
-| B | does the reset gain from input memory, $p_t = f(u_t, u_{t-1}, \ldots)$? | $\Delta C$ of memory shapes vs memoryless ones; which past inputs matter |
+| B | does a reset that responds to the input change, $\Delta u = u_t - u_{t-1}$ or $\lvert\Delta u\rvert$, beat $p^*_S$ and the memoryless linear shape? | $\Delta C$ and $\operatorname{std}(p_t)$ of $\Delta u$, $\lvert\Delta u\rvert$ vs linear |
 | C | can that behaviour be produced by a rule that adapts by itself? | a control rule (ODE / feedback / adaptive) |
 
 ---
@@ -144,29 +144,26 @@ Possible mechanisms to test against the data:
 
 Details in [PHASE_B.md](PHASE_B.md).
 
-**Question.** Does the reset gain from depending on past inputs as well,
-$p_t = f(u_t, u_{t-1}, \ldots, u_{t-d})$, compared with the memoryless $f(u_t)$ of phase A?
+**Question.** Does a reset that responds to the input *change*, signed or by size, beat the constant
+$p^*_S$ and the memoryless linear shape of phase A?
 
-- **Function space:** Legendre product basis $\phi_{\mathbf n} = \prod_k e_{n_k}(u_{t-k})$, orthonormal
-  for i.i.d. inputs. Same notation as phase A: $p_t = p^*_S + a\,g = p^*_S + \sum_{\mathbf n \ne 0}
-  b_{\mathbf n}\phi_{\mathbf n}$, $b = a\,c$, $\lVert c\rVert = 1$, $\lVert b\rVert = \lvert a\rvert =
-  \operatorname{std}(p_t)$, $\langle p_t\rangle = p^*_S$. Phase A is the subspace $n_1 = \ldots = n_d = 0$.
-  Scope: degree $\le 2$, $d \le 1$.
-- **Baseline shape:** $\Delta u = u_t - u_{t-1}$, $g = \tfrac{1}{\sqrt2}\big(e_1(u_t) - e_1(u_{t-1})\big)$;
-  $\lvert\Delta u\rvert$ compared alongside.
-- **Reference:** the constant $p^*_S$, paired as in phase A, at full range frac $= \pm 1$;
-  $\operatorname{std}(p_t)$ is reported next to every $\Delta C$ (memory shapes have a smaller allowed
-  std).
-- **First search space:** $\{e_1(u_t), e_2(u_t), e_1(u_{t-1}), e_2(u_{t-1})\}$.
+- **Shapes:** $p_t = p^*_S + a\,g$ with $\langle g\rangle = 0$, $\langle g^2\rangle = 1$,
+  $\lvert a\rvert = \operatorname{std}(p_t)$:
+  $\Delta u$ (`delta`), $g = \Delta u/\sqrt{2/3} = \tfrac{1}{\sqrt2}\big(e_1(u_t) - e_1(u_{t-1})\big)$;
+  $\lvert\Delta u\rvert$ (`abs_delta`), $g = (\lvert\Delta u\rvert - \tfrac23)/\sqrt{2/9}$.
+- **Reference:** the constant $p^*_S$, paired as in phase A; the memoryless linear shape from
+  `phaseA_linquad` (same seeds, input sequence, $S$ and fracs). $\operatorname{std}(p_t)$ is reported next
+  to every $\Delta C$ (the two-input shapes have a smaller allowed std).
+- **Job file:** `phaseB_delta.toml`, $S = 10^4, 10^5, 10^6, \infty$, seeds 0–9,
+  frac $\in \{\pm0.25, \pm0.5, \pm0.75, \pm1\}$.
 
 **Steps:**
 
 | step | content | status |
 |---|---|---|
-| 1 | lagged response in `qrc/reset.py`, lag matrix in `qrc/reservoir.py`, job-file format, tests | to do |
-| 2 | $\Delta u$ and $\lvert\Delta u\rvert$, $S = 10^4, 10^5, 10^6$, 10 devices, vs linear | to do |
-| 3 | choose search space and strategy from step 2 | to do |
-| 4 | derive the rule (which past inputs, sign, strength) for phase C | to do |
+| 1 | `LagReset` (`delta`, `abs_delta`) in `qrc/reset.py`, used by `rq2/scan.py`; tests | done |
+| 2 | run `phaseB_delta`: $S = 10^4, 10^5, 10^6$ (510 jobs); $S = \infty$ (170 jobs) | $10^4$–$10^6$ done, $\infty$ running |
+| 3 | analysis with `rq2/compare.py`, vs linear from `phaseA_linquad` | to do |
 
 ## 4. Phase C: towards an automatic control rule
 

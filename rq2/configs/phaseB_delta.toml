@@ -1,7 +1,11 @@
-# RQ2 phase B, step 2: reset with input memory, baseline shape Delta u = u_t - u_t-1 (signed change, degree 1)
-# compared with |Delta u| (size of the change, mostly the cross term -e_1(u_t) e_1(u_t-1)); see rq2/PHASE_B.md.
+# RQ2 phase B: reset with input memory, Delta u = u_t - u_t-1 (signed change, degree 1)
+# and |Delta u| (size of the change, mostly the cross term -e_1(u_t) e_1(u_t-1)); see rq2/PHASE_B.md.
 # Reference: constant p*_S (frac = 0), paired; same seeds, input seed, S, M, delays and fracs as
 # phaseA_linquad.toml, so the memoryless linear shape there is directly comparable.
+# Jobs: len(seeds) x len(baseline) x (1 + len(shapes) x len(fracs)) = 10 x 4 x (1 + 2 x 8) = 680
+# Runtime: 40 min with 18 workers for S = 1e4..1e6 (measured: 39.7 min, ~84 s per job); S = inf added
+# afterwards (170 jobs, ~13 min)
+# frac = 0 is not in fracs: the constant p* runs once per (device, S) and is the paired reference.
 seeds  = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]          # devices (same as RQ1)
 M      = 50000
 T_wash = 1000
@@ -24,6 +28,11 @@ p = 0.70
 S = 1e6
 lam = 0.4
 p = 0.25
+
+[[baseline]]
+S = inf
+lam = 0.7
+p = 0.85
 
 [[shapes]]
 kind = "delta"            # p = p* + a (u_t - u_t-1) / sqrt(2/3)
