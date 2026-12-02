@@ -24,40 +24,24 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from lab.plots import grid_map, save
+from lab.results import grid_array, load as load_records
+from lab.stats import bootstrap_optimum, grid_optimum, memory_length
+
 HERE = Path(__file__).resolve().parent     # rq1/: configs, results and figures live here
 FIGDIR = HERE / "figures"
-
-
-def memory_length(mem: np.ndarray, eps: float) -> np.ndarray:
-    """Centroid sum_d d m_d / sum_d m_d of memory functions (last axis = delay d = 0, 1, ...), using only the
-    delays with m_d > eps (removes the noise tail and negative cross-fitted values). NaN if no delay passes."""
-    w = np.where(mem > eps, mem, 0.0)
-    norm = w.sum(axis=-1)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(norm > 0, (w * np.arange(mem.shape[-1])).sum(axis=-1) / norm, np.nan)
 
 
 def load(cfg: dict):
     """Arrays over (lam, p, seed, S): total (..), degree (.., 3), memory (.., K), washout (lam, p, seed)."""
     lams, ps, seeds, shots = cfg["lams"], cfg["ps"], cfg["seeds"], np.array(cfg["shots"], dtype=float)
-    out = HERE / cfg["out"]
-    K = cfg["delays"][0] + 1
-    shape = (len(lams), len(ps), len(seeds), len(shots))
-    total = np.full(shape, np.nan) # total capacity
-    degree = np.full(shape + (3,), np.nan) # degree 1, 2, 3 capacities
-    memory = np.full(shape + (K,), np.nan) # linear memory function
-    washout = np.full(shape[:3], np.nan)
-    n_warn = 0
-    for i, lam in enumerate(lams):
-        for j, p in enumerate(ps):
-            for k, seed in enumerate(seeds):
-                f = out / f"lam{lam:.2f}_p{p:.2f}_seed{seed}.npz"
-                if not f.exists():
-                    continue
-                d = np.load(f)
-                total[i, j, k], degree[i, j, k], memory[i, j, k] = d["total"], d["degree"], d["memory"]
-                washout[i, j, k] = d["washout"]
-                n_warn += len(d["warnings"]) > 0
+    grid = (lams, ps, seeds, shots)
+    recs = [r for r in load_records(HERE / cfg["out"]) if r.lam in lams and r.p in ps and r.seed in seeds]
+    total = grid_array(recs, "total", *grid)             # total capacity
+    degree = grid_array(recs, "degree", *grid)           # degree 1, 2, 3 capacities
+    memory = grid_array(recs, "memory", *grid)           # linear memory function
+    washout = grid_array(recs, "washout", *grid)[..., 0]
+    n_warn = len({r.file for r in recs if r.n_warn > 0})
     return np.array(lams), np.array(ps), np.array(seeds), shots, total, degree, memory, washout, n_warn
 
 
@@ -109,7 +93,7 @@ def main():
     opt = []
     for s, S in enumerate(shots):
         m = mean[:, :, s]
-        i, j = np.unravel_index(np.nanargmax(m), m.shape)
+        i, j = grid_optimum(m)
         second = np.sort(m[np.isfinite(m)])[-2] if np.isfinite(m).sum() > 1 else np.nan
         opt.append((i, j))
         print(f"{S:>9.3g} {lams[i]:5.2f} {ps[j]:5.2f} {m[i, j]:7.3f} {std[i, j, s] / np.sqrt(n_dev):6.3f} "
@@ -118,38 +102,20 @@ def main():
     # ---- figure 1: maps C(p, lambda) per S
     nS = len(shots)
     fig, axes = plt.subplots(2, nS, figsize=(3.6 * nS, 6.4), squeeze=False)
-    ext = dict(origin="lower", aspect="auto", cmap="viridis")
     for s, S in enumerate(shots):
         for row, (data, what) in enumerate([(mean, "mean"), (std, "std over devices")]):
             ax = axes[row, s]
-            im = ax.imshow(data[:, :, s], **ext)
-            fig.colorbar(im, ax=ax, fraction=0.046)
-            ax.set_xticks(range(len(ps))[::3], [f"{p:g}" for p in ps[::3]])
-            ax.set_yticks(range(len(lams))[::2], [f"{lam:g}" for lam in lams[::2]])
-            ax.set_title(f"{label(S)}: {what}", fontsize=9)
-            if row == 0:
-                ax.plot(opt[s][1], opt[s][0], "*", color="red", ms=10)
+            grid_map(ax, data[:, :, s], lams, ps, star=opt[s] if row == 0 else None, title=f"{label(S)}: {what}")
             if s == 0:
                 ax.set_ylabel("lam")
             if row == 1:
                 ax.set_xlabel("p")
-    fig.suptitle(f"total IPC, {n_dev} devices, M = {cfg['M']}")
-    fig.tight_layout()
-    FIGDIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIGDIR / "maps.png", dpi=130)
+    save(fig, FIGDIR / "maps.png", title=f"total IPC, {n_dev} devices, M = {cfg['M']}", fontsize=None, verbose=False)
 
     # ---- figure 2: optimum vs S with bootstrap over devices (finite S only)
     fin = np.flatnonzero(np.isfinite(shots))
-    rng = np.random.default_rng(0)
-    boot = np.empty((args.boot, len(fin), 2))
-    for b in range(args.boot):
-        # rng.integers(0, n_dev, n_dev) gives a bootstrap resample of the devices (with replacement)
-        # the mean over the resample 
-        Tb = np.nanmean(T[:, :, rng.integers(0, n_dev, n_dev)], axis=2)
-        for c, s in enumerate(fin):
-            # find the optimum (lam*, p*) for each S
-            i, j = np.unravel_index(np.nanargmax(Tb[:, :, s]), Tb[:, :, s].shape)
-            boot[b, c] = lams[i], ps[j]
+    # bootstrap resample of the devices (with replacement), one per b, shared by all S; optimum of the mean
+    boot = bootstrap_optimum(T, lams, ps, fin, args.boot, np.random.default_rng(0))
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
     for ax, c, what in [(axes[0], 0, "lam*"), (axes[1], 1, "p*")]:
         lo, med, hi = np.percentile(boot[:, :, c], [16, 50, 84], axis=0)
@@ -162,9 +128,8 @@ def main():
     sem_opt = [std[opt[s][0], opt[s][1], s] / np.sqrt(n_dev) for s in fin]
     axes[2].errorbar(shots[fin], ipc_opt, yerr=sem_opt, fmt="o-", capsize=3)
     axes[2].set(xscale="log", xlabel="shots per step S", ylabel="total IPC at the optimum")
-    fig.suptitle(f"best constant (lam, p) vs S, {n_dev} devices")
-    fig.tight_layout()
-    fig.savefig(FIGDIR / "optimum.png", dpi=130)
+    save(fig, FIGDIR / "optimum.png", title=f"best constant (lam, p) vs S, {n_dev} devices", fontsize=None,
+         verbose=False)
 
     # ---- figure 3: memory function and degree split at the optimum of every finite S
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
@@ -179,8 +144,7 @@ def main():
     ax2.set(ylabel="capacity", title="degree split at the optimum")
     ax1.legend(fontsize=7)
     ax2.legend(fontsize=7)
-    fig.tight_layout()
-    fig.savefig(FIGDIR / "ridge.png", dpi=130)
+    save(fig, FIGDIR / "ridge.png", verbose=False)
     print(f"\nsaved maps.png, optimum.png, ridge.png to {FIGDIR}")
 
 if __name__ == "__main__":

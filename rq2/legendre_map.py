@@ -27,8 +27,9 @@ import matplotlib.tri as mtri
 import numpy as np
 from matplotlib.colors import CenteredNorm
 
+from lab.results import group, load as load_records
+from lab.stats import paired
 from qrc.reset import Reset
-from rq2.analyze import load, paired
 
 HERE = Path(__file__).resolve().parent
 
@@ -42,7 +43,7 @@ def grid_points(cfg: dict, res: dict, S: float, p0: float) -> dict:
         c = np.asarray(shape["coefs"], dtype=float)
         c = c / np.linalg.norm(c)                                        # (cos theta, sin theta)
         for frac in cfg["fracs"]:
-            r = paired(res, S, shape["name"], float(frac))
+            r = paired(res, (S, shape["name"], float(frac)), (S, "constant", 0.0))
             if r is None:
                 continue
             a = Reset.from_fraction("legendre", p0, float(frac), coefs=list(c)).a   # signed std of p_t
@@ -70,7 +71,7 @@ def main():
     args = ap.parse_args()
     with open(args.config, "rb") as f:
         cfg = tomllib.load(f)
-    res = load(HERE / cfg["out"])
+    res = group(load_records(HERE / cfg["out"]), ("S", "name", "frac"))
     if not res:
         raise SystemExit(f"no results in {HERE / cfg['out']}")
 

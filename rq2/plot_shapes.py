@@ -109,11 +109,11 @@ def plot_points(points: list[dict], title: str, path: Path) -> None:
 
 
 def _load(config: Path) -> tuple[dict, dict]:
-    from rq2.analyze import load                      # rq2/ is on sys.path when this script is run
+    from lab.results import group, load
 
     with open(config, "rb") as fh:
         cfg = tomllib.load(fh)
-    res = load(HERE / cfg["out"])
+    res = group(load(HERE / cfg["out"]), ("S", "name", "frac"))
     if not res:
         raise SystemExit(f"no results in {HERE / cfg['out']}")
     return cfg, res
@@ -129,7 +129,7 @@ def plot_best(config: Path) -> None:
 
 def plot_fixed(config: Path, name: str, frac: float) -> None:
     """For every S of a job file: the shape ``name`` at a fixed frac, with its paired Delta C."""
-    from rq2.analyze import paired
+    from lab.stats import paired
 
     cfg, res = _load(config)
     shapes = {sh.get("name", sh["kind"]): sh for sh in cfg["shapes"]}
@@ -140,7 +140,7 @@ def plot_fixed(config: Path, name: str, frac: float) -> None:
     points = []
     for b in cfg["baseline"]:
         S, p0 = float(b["S"]), float(b["p"])
-        r = paired(res, S, name, frac)
+        r = paired(res, (S, name, frac), (S, "constant", 0.0))
         if r is None:
             print(f"S = {S:.0e}: no paired results for {name} at frac = {frac:+g}, skipped")
             continue

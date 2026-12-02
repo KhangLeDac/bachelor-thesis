@@ -32,8 +32,6 @@ Delta C vs frac curve shows whether the gain is systematic or a single lucky poi
 
 import argparse
 import tomllib
-from collections import defaultdict
-from math import comb
 from pathlib import Path
 
 import matplotlib
@@ -42,93 +40,21 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from lab.plots import errorbar_vs_S, fmt_S, memory_panels, save as save_fig, stacked_groups
+from lab.results import group, load as load_records
+from lab.stats import paired, paired_profile, sem
+
 HERE = Path(__file__).resolve().parent
+BASE = ("constant", 0.0)                   # (name, frac) of the constant baseline p*_S
 
 
 def load(out: Path) -> dict:
-    """{(S, name, frac): {seed: (total, degree array, memory function)}} from all result files in ``out``."""
-    res = defaultdict(dict)
-    for f in sorted(out.glob("*.npz")):
-        if f.name.endswith(".tmp.npz"):
-            continue
-        d = np.load(f)
-        res[(float(d["S"]), str(d["name"]), float(d["frac"]))][int(d["seed"])] = (float(d["total"]), d["degree"], d["memory"])
-    return res
-
-
-def sign_test(n_pos: int, n_neg: int) -> float:
-    """Two-sided sign test: P(a split at least as uneven as n_pos : n_neg) if up and down are equally likely.
-    Devices with Delta C = 0 exactly are left out. 10:0 -> 0.002, 9:1 -> 0.021, 8:2 -> 0.11."""
-    n, k = n_pos + n_neg, min(n_pos, n_neg)
-    if n == 0:
-        return np.nan
-    return min(1.0, 2 * sum(comb(n, i) for i in range(k + 1)) / 2 ** n)
-
-
-def paired(res: dict, S: float, name: str, frac: float):
-    """
-    Mean and sem over devices of C[f], C[p*] and Delta C, using devices with both runs.
-
-    Parameters
-    ----------
-    res : dict
-        The results dictionary.
-    S : float
-        The value of S.
-    name : str
-        The name of the shape.
-    frac : float
-        The fraction of the input.
-
-    Returns
-    -------
-    dict or None
-        A dictionary with the mean and standard error of the mean for C[f], C[p*] and Delta C, or None if no devices with both runs are available.
-        Also per device: n_pos (devices with Delta C > 0), dC_min / dC_max (worst / best device) and
-        p_sign (two-sided sign test: probability of at least this one-sided a split if f had no effect).
-    """
-    base, run = res.get((S, "constant", 0.0), {}), res.get((S, name, frac), {})
-    seeds = sorted(set(base) & set(run))
-    if not seeds:
-        return None
-    # get capacity of every device for both runs
-    c_f = np.array([run[s][0] for s in seeds])
-    c_0 = np.array([base[s][0] for s in seeds])
-    # standard error of the mean
-    sem = lambda x: x.std(ddof=1) / np.sqrt(len(x)) if len(x) > 1 else np.nan
-    # per device: how many improve, worst and best device
-    d = c_f - c_0
-    n_pos, n_neg = int((d > 0).sum()), int((d < 0).sum())
-    return dict(n=len(seeds), C=c_f.mean(), C_sem=sem(c_f), C0=c_0.mean(), C0_sem=sem(c_0),
-                dC=d.mean(), dC_sem=sem(d),
-                n_pos=n_pos, dC_min=d.min(), dC_max=d.max(), p_sign=sign_test(n_pos, n_neg),
-                deg=np.mean([run[s][1] for s in seeds], axis=0), deg0=np.mean([base[s][1] for s in seeds], axis=0))
+    """{(S, name, frac): {seed: Record}} from all result files in ``out``."""
+    return group(load_records(out), ("S", "name", "frac"))
 
 
 def label_S(S: float) -> str:
-    return "S = inf" if np.isinf(S) else f"S = {S:.0e}"
-
-
-def memory_function(res: dict, S: float, name: str, frac: float):
-    """
-    Linear memory function m_d (degree-1 capacity per delay d = 0, 1, ..., K-1) of f and of the constant p*_S,
-    paired over the devices that have both runs.
-
-    Returns
-    -------
-    dict or None
-        m, m_sem: mean and sem over devices of m_d[f]; m0, m0_sem: the same for p*_S;
-        dm, dm_sem: paired difference m_d[f] - m_d[p*_S]; n: number of devices. None if no device has both runs.
-    """
-    base, run = res.get((S, "constant", 0.0), {}), res.get((S, name, frac), {})
-    seeds = sorted(set(base) & set(run))
-    if not seeds:
-        return None
-    m_f = np.array([run[s][2] for s in seeds])         # (devices, K)
-    m_0 = np.array([base[s][2] for s in seeds])
-    sem = lambda x: x.std(axis=0, ddof=1) / np.sqrt(len(x)) if len(x) > 1 else np.full(x.shape[1], np.nan)
-    return dict(n=len(seeds), m=m_f.mean(0), m_sem=sem(m_f), m0=m_0.mean(0), m0_sem=sem(m_0),
-                dm=(m_f - m_0).mean(0), dm_sem=sem(m_f - m_0))
+    return "S = " + fmt_S(S)
 
 
 def main():
@@ -154,7 +80,7 @@ def main():
           f"{'improved':>8} {'worst':>7} {'best':>7} {'p_sign':>7}")
     for S in shots:
         for name in names:
-            rows = {fr: paired(res, S, name, fr) for fr in fracs}
+            rows = {fr: paired(res, (S, name, fr), (S, *BASE)) for fr in fracs}
             rows = {fr: r for fr, r in rows.items() if r is not None}
             if not rows:
                 continue
@@ -175,13 +101,7 @@ def main():
 
     def save(fig, filename):
         """Save to figdir / filename; a filename with a folder (e.g. "memory/S1e+04.png") creates that folder."""
-        path = figdir / filename
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fig.suptitle(title, fontsize=9)
-        fig.tight_layout()
-        fig.savefig(path, dpi=130)
-        plt.close(fig)
-        print(f"saved {path}")
+        save_fig(fig, figdir / filename, title)
 
 
 
@@ -189,11 +109,11 @@ def main():
 
     fig, ax = plt.subplots(figsize=(5.5, 4.2))
     # i) collect constant runs
-    const = [(S, np.array([c for c, *_ in res[S, "constant", 0.0].values()])) for S in shots
+    const = [(S, np.array([r.total for r in res[S, "constant", 0.0].values()])) for S in shots
              if res.get((S, "constant", 0.0))]
-    
+
     ax.errorbar([S for S, _ in const], [c.mean() for _, c in const],
-                yerr=[c.std(ddof=1) / np.sqrt(len(c)) if len(c) > 1 else 0.0 for _, c in const],
+                yerr=[sem(c) if len(c) > 1 else 0.0 for _, c in const],
                 fmt="o-", capsize=3, color="k", label="constant p*_S (all devices)")
     
     # ii) collect best runs for each shape
@@ -244,34 +164,18 @@ def main():
     """ 3. degree split: constant (plain) and every shape at its best frac (own hatch) """
 
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    # number of delays
-    D = len(cfg["delays"])
-    # group the bars by shape and S
-    groups = [None] + names
-    width = 0.8 / len(groups)
-    x = np.arange(len(shots))
-    for g, name in enumerate(groups):
-        bottom = np.zeros(len(shots))
-        for d in range(D):
-            vals = []
-            for S in shots:
-                key = (S, name if name else names[0])
-                if key not in best:
-                    vals.append(0.0)
-                    continue
+    D = len(cfg["delays"])                              # number of degrees
+    groups = []
+    for g, name in enumerate([None] + names):          # None: constant p*_S (deg0 of the first shape's rows)
+        vals = np.zeros((len(shots), D))
+        for i, S in enumerate(shots):
+            key = (S, name if name else names[0])
+            if key in best:
                 r = best[key][1][best[key][0]]
-                vals.append((r["deg0"] if name is None else r["deg"])[d])
-            ax.bar(x + (g - (len(groups) - 1) / 2) * width, vals, width, bottom=bottom, color=f"C{d}",
-                   edgecolor="k", lw=0.5, hatch=None if name is None else hatches[(g - 1) % len(hatches)],
-                   label=f"degree {d + 1}" if g == 0 else None)
-            bottom += vals
-    from matplotlib.patches import Patch
-    handles, _ = ax.get_legend_handles_labels()
-    handles += [Patch(facecolor="white", edgecolor="k", label="constant p*_S")]
-    handles += [Patch(facecolor="white", edgecolor="k", hatch=hatches[i % len(hatches)], label=f"{n}, best frac")
-                for i, n in enumerate(names)]
-    ax.legend(handles=handles, fontsize=8)
-    ax.set_xticks(x, [f"{S:.0e}" for S in shots])
+                vals[i] = r["deg0"] if name is None else r["deg"]
+        groups.append(("constant p*_S", vals, None) if name is None
+                      else (f"{name}, best frac", vals, hatches[(g - 1) % len(hatches)]))
+    stacked_groups(ax, shots, groups, [f"degree {d + 1}" for d in range(D)], fontsize=8)
     ax.set(xlabel="shots per step S", ylabel="capacity", title="degree split at the best frac")
     save(fig, "degree_split.png")
 
@@ -287,14 +191,11 @@ def main():
             continue
         fig, ax = plt.subplots(figsize=(5.5, 4.2))
         for name in names:
-            # ii) get the Delta C vs S curve at the chosen frac from paired()
-            rows = [(S, paired(res, S, name, frac)) for S in shots]
+            # ii) get the Delta C vs S curve at the chosen frac from paired(); S = inf goes into the label
+            rows = [(S, paired(res, (S, name, frac), (S, *BASE))) for S in shots]
             rows = [(S, r) for S, r in rows if r is not None]
-            fin = [(S, r) for S, r in rows if np.isfinite(S)]
-            inf = [r for S, r in rows if not np.isfinite(S)]
-            label = name + (f"  (S = inf: {inf[0]['dC']:+.2f} +- {inf[0]['dC_sem']:.2f})" if inf else "")
-            ax.errorbar([S for S, _ in fin], [r["dC"] for _, r in fin], yerr=[r["dC_sem"] for _, r in fin],
-                        fmt="o-", capsize=3, label=label)
+            errorbar_vs_S(ax, [S for S, _ in rows], [r["dC"] for _, r in rows], [r["dC_sem"] for _, r in rows],
+                          name, fmt="o-", capsize=3)
         ax.axhline(0, color="gray", lw=0.8)
         ax.set(xscale="log", xlabel="shots per step S", ylabel="Delta C = C[f] - C[p*_S]",
                title=f"gain vs S at frac = {frac:+g}")
@@ -306,29 +207,25 @@ def main():
 
     # top: m_d of p*_S and of every shape; bottom: paired difference m_d[f] - m_d[p*_S]
     for S in shots:
-        rows = {name: memory_function(res, S, name, best[S, name][0]) for name in names if (S, name) in best}
+        rows = {name: paired_profile(res, (S, name, best[S, name][0]), (S, *BASE))
+                for name in names if (S, name) in best}
         rows = {k: r for k, r in rows.items() if r is not None}
         if not rows:
             continue
         fig, (ax, bx) = plt.subplots(2, 1, figsize=(6, 6), sharex=True, gridspec_kw=dict(height_ratios=(3, 2)))
         r0 = next(iter(rows.values()))
-        dl = np.arange(len(r0["m0"]))
-        ax.errorbar(dl, r0["m0"], yerr=r0["m0_sem"], fmt="o-", color="k", capsize=2, ms=3, label="constant p*_S")
         # default cycle has 10 colours; more shapes (e.g. the Legendre grid) -> tab20
         colors = [plt.cm.tab20(j % 20) if len(rows) > 10 else f"C{j}" for j in range(len(rows))]
-        for j, (name, r) in enumerate(rows.items()):
-            lab = f"{name}, frac = {best[S, name][0]:+g}"
-            ax.errorbar(dl, r["m"], yerr=r["m_sem"], fmt="s-", color=colors[j], capsize=2, ms=3, label=lab)
-            bx.errorbar(dl, r["dm"], yerr=r["dm_sem"], fmt="s-", color=colors[j], capsize=2, ms=3)
+        curves = [("constant p*_S", r0["m0"], r0["m0_sem"], dict(fmt="o-", color="k"))]
+        curves += [(f"{name}, frac = {best[S, name][0]:+g}", r["m"], r["m_sem"], dict(fmt="s-", color=colors[j]))
+                   for j, (name, r) in enumerate(rows.items())]
+        diffs = [(r["dm"], r["dm_sem"], dict(fmt="s-", color=colors[j])) for j, r in enumerate(rows.values())]
         # crop the delay axis to the last delay where some curve still exceeds 0.01 (plus 2 delays of tail)
-        alive = [d for d in dl if max(r0["m0"][d], *(r["m"][d] for r in rows.values())) > 0.01]
-        bx.set_xlim(-0.5, min(dl[-1], (alive[-1] if alive else dl[-1]) + 2) + 0.5)
-        bx.axhline(0, color="gray", lw=0.8)
+        memory_panels(ax, bx, curves, diffs, crop_tol=0.01)
         ax.set(ylabel="m_d (degree-1 capacity)", title=f"linear memory function at the best frac, {label_S(S)}")
         bx.set(xlabel="delay d", ylabel="m_d[f] - m_d[p*_S]")
         ax.legend(fontsize=8)
-        save(fig, f"memory/S{'inf' if np.isinf(S) else f'{S:.0e}'}.png")
-
+        save(fig, f"memory/S{fmt_S(S)}.png")
 
 if __name__ == "__main__":
     main()
